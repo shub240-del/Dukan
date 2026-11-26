@@ -1,43 +1,26 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Inter,
-  Manrope,
-  Noto_Sans_Devanagari,
-  Noto_Sans_Tamil,
-} from "next/font/google";
 import { getSiteUrl } from "@/lib/site";
 import "./globals.css";
 
 /**
- * Fonts are self-hosted at build time via `next/font/google` so Vercel
- * serves `.woff2` subsets from the Edge CDN with zero external roundtrips
- * and zero layout shift.
+ * FONTS — self-hosted from npm (`@fontsource*`), not `next/font/google`.
+ *
+ * `next/font/google` downloads font files at BUILD time, so any build without
+ * network access to fonts.googleapis.com fails outright — CI runners, offline
+ * machines, and sandboxes included. The @fontsource packages ship the same
+ * .woff2 files as npm dependencies, so the fonts are still self-hosted and
+ * served from the Edge CDN with no external roundtrip at runtime, but the
+ * build no longer depends on reaching Google.
+ *
+ * The CSS variables below are declared in globals.css and are unchanged, so
+ * nothing else in the codebase cares which mechanism supplies the files.
  */
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const manrope = Manrope({
-  variable: "--font-manrope",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const notoDevanagari = Noto_Sans_Devanagari({
-  variable: "--font-noto-devanagari",
-  subsets: ["devanagari"],
-  weight: ["400", "600"],
-  display: "swap",
-});
-
-const notoTamil = Noto_Sans_Tamil({
-  variable: "--font-noto-tamil",
-  subsets: ["tamil"],
-  weight: ["400", "600"],
-  display: "swap",
-});
+import "@fontsource-variable/inter";
+import "@fontsource-variable/manrope";
+import "@fontsource/noto-sans-devanagari/400.css";
+import "@fontsource/noto-sans-devanagari/600.css";
+import "@fontsource/noto-sans-tamil/400.css";
+import "@fontsource/noto-sans-tamil/600.css";
 
 const SITE_TITLE = "DukaanLine AI — Never Miss a Customer. Never Miss an Order.";
 const SITE_DESCRIPTION =
@@ -79,10 +62,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${inter.variable} ${manrope.variable} ${notoDevanagari.variable} ${notoTamil.variable}`}
-    >
+    <html lang="en">
       <body className="antialiased">{children}</body>
     </html>
   );

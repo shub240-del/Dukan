@@ -52,6 +52,13 @@ const STOP_WORDS = new Set([
   "please", "ok", "hai", "hain", "irukka", "undaa", "kitna", "kitne",
   "ka", "ki", "ke", "kg", "kilo", "piece", "pieces", "can", "cans",
   "packet", "pack", "strip", "patta", "patte", "bottle",
+  // Quantity words. "arai kilo kaju katli" is a request for Kaju Katli; the
+  // quantity is parsed separately by lib/quantities and must not influence
+  // which product is matched.
+  "kaal", "kal", "arai", "aarai", "mukkal", "aadha", "adha", "aadhaa",
+  "pav", "paav", "pauna", "paune", "sawa", "dedh", "derh", "dhai", "dhaai",
+  "adhai", "half", "quarter", "oru", "onnu", "rendu", "ek", "teen", "char",
+  "chaar", "paanch", "panch",
 ]);
 
 function contentTokens(text: string): string[] {
@@ -142,14 +149,30 @@ export function searchMenu(
       consider("alias_contains", 0.86);
     }
 
-    // Token overlap: "kaju" against "Kaju Katli" should match strongly.
+    // Token overlap, scored on BOTH precision and recall.
+    //
+    // Precision alone ("how many of the caller's words did we match?") makes
+    // "kaju katli" score almost the same against Kaju Katli and Kaju Roll,
+    // because both contain "kaju" — so a fully specified name looks as
+    // ambiguous as the bare word, and the agent asks a question it does not
+    // need to ask.
+    //
+    // Recall ("how much of THIS item's name did the caller say?") separates
+    // them: "kaju katli" covers all of Kaju Katli and half of Kaju Roll.
     if (queryTokens.length > 0) {
       const nameTokens = contentTokens(item.name);
       const aliasTokens = aliases.flatMap(contentTokens);
       const haystack = new Set([...nameTokens, ...aliasTokens]);
       const hits = queryTokens.filter((t) => haystack.has(t)).length;
       if (hits > 0) {
-        consider("name_contains", 0.8 + 0.1 * (hits / queryTokens.length));
+        const precision = hits / queryTokens.length;
+        const querySet = new Set(queryTokens);
+        const nameCovered =
+          nameTokens.length > 0
+            ? nameTokens.filter((t) => querySet.has(t)).length /
+              nameTokens.length
+            : 0;
+        consider("name_contains", 0.8 + 0.15 * precision * nameCovered);
       }
     }
 

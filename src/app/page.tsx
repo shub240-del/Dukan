@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { Nav } from "@/components/landing/Nav";
 import { HeroPreview } from "@/components/landing/HeroPreview";
+import { LiveDemo } from "@/components/landing/LiveDemo";
+import { RoiCalculator } from "@/components/landing/RoiCalculator";
+import { Architecture } from "@/components/landing/Architecture";
+import { BusinessModel } from "@/components/landing/BusinessModel";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { DukaanLineWordmark } from "@/components/brand/Logo";
@@ -211,6 +215,28 @@ export default function LandingPage() {
       {/* ---------------------------------------------------------------- */}
       {/* How it works                                                      */}
       {/* ---------------------------------------------------------------- */}
+      {/* ---------------------------------------------------------------- */}
+      {/* Live demo                                                         */}
+      {/* ---------------------------------------------------------------- */}
+      <section
+        id="demo"
+        className="border-y border-[color:var(--color-sand-300)] bg-[color:var(--color-sand-50)]"
+      >
+        <div className="mx-auto max-w-6xl px-5 py-20">
+          <h2 className="text-3xl font-bold sm:text-4xl">
+            Watch it take an order.
+          </h2>
+          <p className="mt-4 max-w-2xl text-[color:var(--color-ink-500)]">
+            Four calls, including the two that matter most: the one where the
+            agent refuses to guess between two similar sweets, and the one
+            where it refuses to recommend a medicine.
+          </p>
+          <div className="mt-8">
+            <LiveDemo />
+          </div>
+        </div>
+      </section>
+
       <section
         id="how"
         className="border-y border-[color:var(--color-sand-300)] bg-[color:var(--color-sand-50)]"
@@ -247,6 +273,59 @@ export default function LandingPage() {
       {/* ---------------------------------------------------------------- */}
       {/* Impact / honesty                                                  */}
       {/* ---------------------------------------------------------------- */}
+      {/* ---------------------------------------------------------------- */}
+      {/* Architecture                                                      */}
+      {/* ---------------------------------------------------------------- */}
+      <section id="architecture" className="mx-auto max-w-5xl px-5 py-20">
+        <h2 className="text-3xl font-bold sm:text-4xl">
+          What happens between the ring and the receipt.
+        </h2>
+        <p className="mt-4 max-w-2xl text-[color:var(--color-ink-500)]">
+          Each layer carries its real status. Nothing on this diagram claims
+          to be connected when it is not.
+        </p>
+        <div className="mt-8">
+          <Architecture />
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------------------- */}
+      {/* ROI                                                               */}
+      {/* ---------------------------------------------------------------- */}
+      <section
+        id="roi"
+        className="border-y border-[color:var(--color-sand-300)] bg-[color:var(--color-sand-50)]"
+      >
+        <div className="mx-auto max-w-6xl px-5 py-20">
+          <h2 className="text-3xl font-bold sm:text-4xl">
+            What is a missed call worth?
+          </h2>
+          <p className="mt-4 max-w-2xl text-[color:var(--color-ink-500)]">
+            Move the sliders to your own shop&apos;s numbers. We do not claim
+            to know them.
+          </p>
+          <div className="mt-8">
+            <RoiCalculator />
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------------------- */}
+      {/* Business model                                                    */}
+      {/* ---------------------------------------------------------------- */}
+      <section id="business" className="mx-auto max-w-6xl px-5 py-20">
+        <h2 className="text-3xl font-bold sm:text-4xl">
+          How it would make money.
+        </h2>
+        <p className="mt-4 max-w-2xl text-[color:var(--color-ink-500)]">
+          Free for the caller. The shop pays, because the shop is the one
+          recovering the order.
+        </p>
+        <div className="mt-8">
+          <BusinessModel />
+        </div>
+      </section>
+
       <section id="impact" className="mx-auto max-w-6xl px-5 py-20">
         <h2 className="text-3xl font-bold sm:text-4xl">
           Small shops deserve reliable customer infrastructure.

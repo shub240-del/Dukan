@@ -1,228 +1,337 @@
+"use client";
+
 /**
  * Dashboard overview (spec §38, §39, §40).
  *
- * Every number on this page is computed from the seeded order and call
- * records by `computeMetrics`. None of them are typed in. That matters
- * because §38 requires the metrics to reconcile with actual records, and a
- * hardcoded "42 calls" becomes a lie the moment a judge places a test order.
+ * Every number is computed from live store state, so placing a test call in
+ * the voice laboratory moves these figures immediately. Nothing here is
+ * hardcoded — §38 requires the metrics to reconcile with actual records.
  */
 
-import { notFound } from "next/navigation";
-import { PhoneCall, ClipboardList, Clock, TrendingUp } from "lucide-react";
-import { Card } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { formatPaise } from "@/lib/money";
-import { maskPhone, getShop } from "@/data/demo-shops";
+import Link from "next/link";
+import { motion } from "framer-motion";
 import {
-  DEMO_ORDERS,
-  DEMO_CALLS,
-  computeMetrics,
-  computeMissedDemand,
-} from "@/data/demo-orders";
-import { SWEETS_CATALOGUE } from "@/data/demo-catalogue";
-
-const SHOP_ID = "shop-sweets";
+  PhoneCall,
+  ClipboardList,
+  Clock,
+  TrendingUp,
+  Mic,
+  ArrowRight,
+} from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { StatusPill } from "@/components/orders/StatusPill";
+import { OrderActions } from "@/components/orders/OrderActions";
+import { formatPaise, sumPaise } from "@/lib/money";
+import { maskPhone } from "@/data/demo-shops";
+import {
+  useActiveShop,
+  useActiveCatalogue,
+  useShopOrders,
+  useShopCalls,
+  useShopSettings,
+} from "@/stores/demo-store";
+import { Today } from "@/components/ui/Time";
 
 function Metric({
   label,
   value,
   sub,
   icon: Icon,
+  delay,
 }: {
   label: string;
   value: string;
   sub?: string;
   icon: React.ComponentType<{ className?: string }>;
+  delay: number;
 }) {
   return (
-    <Card className="p-4">
-      <div className="flex items-start justify-between">
-        <span className="text-sm text-[color:var(--color-ink-500)]">
-          {label}
-        </span>
-        <Icon className="h-4 w-4 text-[color:var(--color-ink-500)]/50" />
-      </div>
-      <p className="tabular mt-2 text-2xl font-bold">{value}</p>
-      {sub && (
-        <p className="mt-0.5 text-xs text-[color:var(--color-ink-500)]">
-          {sub}
-        </p>
-      )}
-    </Card>
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, delay }}
+    >
+      <Card className="p-4">
+        <div className="flex items-start justify-between">
+          <span className="text-sm text-[color:var(--color-ink-500)]">
+            {label}
+          </span>
+          <Icon className="h-4 w-4 text-[color:var(--color-ink-500)]/50" />
+        </div>
+        <p className="tabular mt-2 text-2xl font-bold">{value}</p>
+        {sub && (
+          <p className="mt-0.5 text-xs text-[color:var(--color-ink-500)]">
+            {sub}
+          </p>
+        )}
+      </Card>
+    </motion.div>
   );
 }
 
 export default function DashboardOverview() {
-  const shop = getShop(SHOP_ID);
-  if (!shop) notFound();
-  const metrics = computeMetrics(DEMO_ORDERS, DEMO_CALLS, SHOP_ID);
-  const missed = computeMissedDemand(DEMO_CALLS, SHOP_ID);
-  const outOfStock = SWEETS_CATALOGUE.filter((i) => i.active && !i.inStock);
+  const shop = useActiveShop();
+  const orders = useShopOrders();
+  const calls = useShopCalls();
+  const catalogue = useActiveCatalogue();
+  const settings = useShopSettings();
 
-  const recent = DEMO_ORDERS.filter((o) => o.shopId === SHOP_ID).slice(0, 5);
+  const acceptedLike = orders.filter(
+    (o) => o.status === "accepted" || o.status === "done",
+  );
+  const acceptedValue = sumPaise(acceptedLike.map((o) => o.totalPaise));
+  const avg =
+    acceptedLike.length > 0
+      ? Math.round(acceptedValue / acceptedLike.length)
+      : 0;
+  const awaiting = orders.filter((o) => o.status === "new");
+  const conversion =
+    calls.length > 0 ? Math.round((orders.length / calls.length) * 100) : 0;
+
+  // Missed demand: calls where a real menu item was asked for and refused.
+  const missed = new Map<string, number>();
+  for (const c of calls) {
+    for (const entry of c.toolLog) {
+      if (entry.outcome === "found_out_of_stock") {
+        const q = String(entry.input.query ?? "unknown");
+        missed.set(q, (missed.get(q) ?? 0) + 1);
+      }
+    }
+  }
+  const missedList = [...missed.entries()].sort((a, b) => b[1] - a[1]);
+  const outOfStock = catalogue.filter((i) => i.active && !i.inStock);
+
+  const peakHour = (() => {
+    const byHour = new Map<number, number>();
+    for (const c of calls) {
+      const h = new Date(c.startedAt).getHours();
+      byHour.set(h, (byHour.get(h) ?? 0) + 1);
+    }
+    const top = [...byHour.entries()].sort((a, b) => b[1] - a[1])[0];
+    return top ? `${top[0]}:00–${top[0] + 1}:00` : null;
+  })();
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Good evening, {shop.ownerName.split(" ")[0]}.</h1>
-          <p className="mt-1 text-sm text-[color:var(--color-ink-500)]">
-            Here&apos;s what&apos;s happening at {shop.name} today.
-          </p>
-        </div>
-        <StatusBadge tone="neutral">25 Nov 2026 · IST</StatusBadge>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <PageHeader
+        title={`Good evening, ${shop.ownerName.split(" ")[0]}.`}
+        subtitle={`Here's what's happening at ${shop.name} today.`}
+        actions={
+          <StatusBadge tone="neutral">
+            <Today /> · IST
+          </StatusBadge>
+        }
+      />
 
-      {/* Metrics ------------------------------------------------------- */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Metric
           label="Calls handled"
-          value={String(metrics.callsHandled)}
-          sub="by the order line today"
+          value={String(calls.length)}
+          sub="by the order line"
           icon={PhoneCall}
+          delay={0}
         />
         <Metric
           label="Orders captured"
-          value={String(metrics.ordersCaptured)}
-          sub={`${Math.round(metrics.conversionRate * 100)}% of handled calls`}
+          value={String(orders.length)}
+          sub={`${conversion}% of handled calls`}
           icon={ClipboardList}
+          delay={0.05}
         />
         <Metric
           label="Awaiting your acceptance"
-          value={String(metrics.awaitingAcceptance)}
+          value={String(awaiting.length)}
           sub="nothing promised until you accept"
           icon={Clock}
+          delay={0.1}
         />
         <Metric
           label="Accepted order value"
-          value={formatPaise(metrics.acceptedOrderValuePaise)}
-          sub={`avg ${formatPaise(metrics.averageOrderValuePaise)} · not collected revenue`}
+          value={formatPaise(acceptedValue)}
+          sub={`avg ${formatPaise(avg)} · not collected revenue`}
           icon={TrendingUp}
+          delay={0.15}
         />
       </div>
 
-      {/* Live activity ------------------------------------------------- */}
-      <Card className="mt-5 p-5">
+      {/* Live activity hero ------------------------------------------- */}
+      <Card className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold">DukaanLine is ready to answer</h2>
             <p className="mt-1 text-sm text-[color:var(--color-ink-500)]">
-              Voice call simulation available. Live telephony is not configured
-              yet, so no real calls are being forwarded.
+              Voice call simulation available. Live telephony is not
+              configured, so no real calls are being forwarded.
             </p>
           </div>
           <StatusBadge tone="warn">Simulated</StatusBadge>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <span
-            className="cursor-not-allowed rounded-lg bg-[color:var(--color-forest-800)]/40 px-4 py-2 text-sm font-semibold text-[color:var(--color-sand-50)]"
-            title="Voice laboratory arrives in Phase 2"
-          >
-            Start a Test Call — Phase 2
-          </span>
-          <span
-            className="cursor-not-allowed rounded-lg border border-[color:var(--color-sand-300)] px-4 py-2 text-sm font-semibold text-[color:var(--color-ink-500)]/60"
-            title="Telephony arrives in Phase 3"
-          >
-            Configure Call Forwarding — Phase 3
-          </span>
+          <Link href="/app/voice-agent">
+            <Button variant="accent">
+              <Mic className="h-3.5 w-3.5" />
+              Start a test call
+            </Button>
+          </Link>
+          <Link href="/app/integrations">
+            <Button variant="outline">Configure call forwarding</Button>
+          </Link>
         </div>
       </Card>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-        {/* Recent orders ---------------------------------------------- */}
-        <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[color:var(--color-sand-300)] px-5 py-3.5">
-            <h2 className="font-semibold">Recent orders</h2>
-            <span className="text-xs text-[color:var(--color-ink-500)]">
-              {DEMO_ORDERS.filter((o) => o.shopId === SHOP_ID).length} today
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] text-sm">
-              <thead>
-                <tr className="border-b border-[color:var(--color-sand-300)] text-left text-xs uppercase tracking-wide text-[color:var(--color-ink-500)]">
-                  <th className="px-5 py-2 font-medium">Order</th>
-                  <th className="px-3 py-2 font-medium">Customer</th>
-                  <th className="px-3 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 text-right font-medium">Total</th>
-                  <th className="px-5 py-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((o) => (
-                  <tr
+      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+        {/* Orders needing action ------------------------------------- */}
+        <div className="space-y-4">
+          {awaiting.length > 0 && (
+            <Card className="overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[color:var(--color-sand-300)] px-5 py-3">
+                <h2 className="font-semibold">Waiting for you</h2>
+                <StatusBadge tone="warn">{awaiting.length}</StatusBadge>
+              </div>
+              <ul className="divide-y divide-[color:var(--color-sand-200)]">
+                {awaiting.slice(0, 3).map((o) => (
+                  <li
                     key={o.orderId}
-                    className="border-b border-[color:var(--color-sand-200)] last:border-0"
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
                   >
-                    <td className="tabular px-5 py-3 font-medium">
-                      {o.orderId}
-                    </td>
-                    <td className="px-3 py-3">
-                      {o.customerName}
-                      <span className="tabular block text-xs text-[color:var(--color-ink-500)]">
-                        {maskPhone(o.callerPhone)}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 capitalize text-[color:var(--color-ink-500)]">
-                      {o.type}
-                    </td>
-                    <td className="tabular px-3 py-3 text-right font-medium">
-                      {formatPaise(o.totalPaise)}
-                    </td>
-                    <td className="px-5 py-3">
-                      <StatusBadge
-                        tone={
-                          o.status === "new"
-                            ? "warn"
-                            : o.status === "accepted"
-                              ? "active"
-                              : o.status === "done"
-                                ? "ok"
-                                : o.status === "callback"
-                                  ? "warn"
-                                  : "neutral"
-                        }
+                    <div className="min-w-0">
+                      <Link
+                        href={`/app/orders/${o.orderId}`}
+                        className="tabular text-sm font-medium underline-offset-2 hover:underline"
                       >
-                        {o.status === "new" ? "Awaiting you" : o.status}
-                      </StatusBadge>
-                    </td>
-                  </tr>
+                        {o.orderId}
+                      </Link>
+                      <p className="text-xs text-[color:var(--color-ink-500)]">
+                        {o.customerName} · {o.type} ·{" "}
+                        {formatPaise(o.totalPaise)}
+                      </p>
+                    </div>
+                    <OrderActions order={o} size="sm" />
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+              </ul>
+            </Card>
+          )}
 
-        {/* Insights ---------------------------------------------------- */}
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[color:var(--color-sand-300)] px-5 py-3">
+              <h2 className="font-semibold">Recent orders</h2>
+              <Link
+                href="/app/orders"
+                className="flex items-center gap-1 text-xs text-[color:var(--color-ink-500)] transition-colors hover:text-[color:var(--color-ink-900)]"
+              >
+                See all
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-sm">
+                <thead>
+                  <tr className="border-b border-[color:var(--color-sand-300)] text-left text-xs uppercase tracking-wide text-[color:var(--color-ink-500)]">
+                    <th className="px-5 py-2 font-medium">Order</th>
+                    <th className="px-3 py-2 font-medium">Customer</th>
+                    <th className="px-3 py-2 text-right font-medium">Total</th>
+                    <th className="px-5 py-2 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.slice(0, 6).map((o) => (
+                    <tr
+                      key={o.orderId}
+                      className="border-b border-[color:var(--color-sand-200)] transition-colors last:border-0 hover:bg-[color:var(--color-sand-100)]"
+                    >
+                      <td className="px-5 py-3">
+                        <Link
+                          href={`/app/orders/${o.orderId}`}
+                          className="tabular font-medium underline-offset-2 hover:underline"
+                        >
+                          {o.orderId}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-3">
+                        {o.customerName}
+                        <span className="tabular block text-xs text-[color:var(--color-ink-500)]">
+                          {settings.maskPhoneNumbers
+                            ? maskPhone(o.callerPhone)
+                            : o.callerPhone}
+                        </span>
+                      </td>
+                      <td className="tabular px-3 py-3 text-right font-medium">
+                        {formatPaise(o.totalPaise)}
+                      </td>
+                      <td className="px-5 py-3">
+                        <StatusPill status={o.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+
+        {/* Intelligence ---------------------------------------------- */}
         <div className="space-y-3">
           <h2 className="font-semibold">DukaanLine Intelligence</h2>
 
-          {missed.map((m) => (
-            <Card key={m.query} className="p-4">
+          {missedList.map(([query, count]) => (
+            <Card key={query} className="p-4">
               <StatusBadge tone="warn">Missed demand</StatusBadge>
               <p className="mt-2.5 text-sm">
-                <span className="tabular font-semibold">{m.count} callers</span>{" "}
+                <span className="tabular font-semibold">{count} callers</span>{" "}
                 asked for{" "}
-                <span className="capitalize font-medium">{m.query}</span> while
-                it was unavailable.
+                <span className="font-medium capitalize">{query}</span> while it
+                was unavailable.
               </p>
               <p className="mt-1 text-xs text-[color:var(--color-ink-500)]">
-                Counted from calls where the item was found on the menu but
-                marked out of stock.
+                Counted from calls where the item was on the menu but out of
+                stock.
               </p>
+              <Link href="/app/catalogue">
+                <Button variant="ghost" size="sm" className="mt-2 px-0">
+                  Open catalogue
+                  <ArrowRight className="h-3 w-3" />
+                </Button>
+              </Link>
             </Card>
           ))}
 
+          {peakHour && (
+            <Card className="p-4">
+              <StatusBadge tone="neutral">Peak hours</StatusBadge>
+              <p className="mt-2.5 text-sm">
+                Highest call volume today was{" "}
+                <span className="tabular font-semibold">{peakHour}</span>.
+              </p>
+              <Link href="/app/analytics">
+                <Button variant="ghost" size="sm" className="mt-2 px-0">
+                  See analytics
+                  <ArrowRight className="h-3 w-3" />
+                </Button>
+              </Link>
+            </Card>
+          )}
+
           <Card className="p-4">
-            <StatusBadge tone="warn">Response needed</StatusBadge>
+            <StatusBadge tone={awaiting.length > 0 ? "warn" : "ok"}>
+              Response needed
+            </StatusBadge>
             <p className="mt-2.5 text-sm">
-              <span className="tabular font-semibold">
-                {metrics.awaitingAcceptance} orders
-              </span>{" "}
-              are waiting for your review.
+              {awaiting.length === 0 ? (
+                "You're all caught up."
+              ) : (
+                <>
+                  <span className="tabular font-semibold">
+                    {awaiting.length} order{awaiting.length === 1 ? "" : "s"}
+                  </span>{" "}
+                  waiting for your review.
+                </>
+              )}
             </p>
           </Card>
 
@@ -230,8 +339,7 @@ export default function DashboardOverview() {
             <StatusBadge tone="neutral">Catalogue</StatusBadge>
             <p className="mt-2.5 text-sm">
               <span className="tabular font-semibold">
-                {outOfStock.length} item
-                {outOfStock.length === 1 ? "" : "s"}
+                {outOfStock.length} item{outOfStock.length === 1 ? "" : "s"}
               </span>{" "}
               currently unavailable
               {outOfStock.length > 0 && (
@@ -243,9 +351,10 @@ export default function DashboardOverview() {
         </div>
       </div>
 
-      <p className="mt-6 text-xs text-[color:var(--color-ink-500)]">
-        All figures derive from seeded demonstration records. Accepted order
-        value is not collected revenue — payment processing is out of scope.
+      <p className="text-xs text-[color:var(--color-ink-500)]">
+        All figures derive from this browser&apos;s demonstration records.
+        Accepted order value is not collected revenue — payment processing is
+        out of scope.
       </p>
     </div>
   );

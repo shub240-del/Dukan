@@ -7,9 +7,10 @@ import { DukaanLineWordmark } from "@/components/brand/Logo";
 
 const LINKS = [
   { href: "#problem", label: "Problem" },
-  { href: "#solution", label: "Solution" },
+  { href: "#demo", label: "Voice Demo" },
   { href: "#how", label: "How It Works" },
-  { href: "#impact", label: "Impact" },
+  { href: "#architecture", label: "Architecture" },
+  { href: "#roi", label: "Impact" },
 ];
 
 export function Nav() {
