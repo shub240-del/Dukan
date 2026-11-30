@@ -1,0 +1,30 @@
+# Start DukaanLine AI with one command:
+#   docker compose up --build
+# Then open http://localhost:3000
+#
+# No secret keys are required. Every live integration (voice, telephony,
+# WhatsApp, Google Sheets) is disabled by default, the app runs in demo
+# mode, and the Integrations page reports each provider's real status.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dukaanline
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      NEXT_PUBLIC_APP_NAME: DukaanLine AI
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      APP_TIMEZONE: Asia/Kolkata
+      APP_MODE: demo
+      ENABLE_LIVE_VOICE: "false"
+      ENABLE_WISPR: "false"
+      ENABLE_EXOTEL: "false"
+      ENABLE_WHATSAPP: "false"
+      ENABLE_GOOGLE_SHEETS: "false"
+      ENABLE_SMS: "false"
+      ENABLE_DEMO_MODE: "true"
+    restart: unless-stopped
