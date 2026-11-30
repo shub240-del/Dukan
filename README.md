@@ -41,13 +41,24 @@ Customer calls -> nobody free -> forwards to DukaanLine
 
 ## Quick start
 
+### With Docker (one command)
+
 ```bash
-npm install
-npm run dev          # http://localhost:3000
+docker compose up --build    # http://localhost:3000
 ```
 
-No API keys needed. The app runs fully in demo mode with seeded shops,
-catalogues, orders and calls.
+### With Node directly
+
+```bash
+npm install
+npm run dev                  # http://localhost:3000
+```
+
+No API keys needed, either way. There is no `.env` file to create: every
+live integration is disabled by default, the providers fall back to their
+mocks, and the app runs fully in demo mode with seeded shops, catalogues,
+orders and calls. Copy `.env.example` to `.env.local` only when you have
+real credentials to add.
 
 ### Routes
 
